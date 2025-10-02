@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Flappy Neon - Sabit Hız</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#002b00;overflow:hidden;}
+canvas{display:block;width:100%;height:100vh;}
+.hud{position:absolute;left:12px;top:12px;color:#e6ffe6;z-index:10;display:flex;gap:8px;align-items:center;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div id="scoreDisplay" style="font-weight:700">Puan:0</div>
+</div>
+<script>
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W=canvas.width=window.innerWidth,H=canvas.height=window.innerHeight;
+window.addEventListener('resize',()=>{W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;});
+
+const G=0.4, FLAP=-6, SPEED=2.2;
+let player={x:W*0.3,y:H/2,vy:0,r:20};
+let pipes=[],score=0,tick=0;
+let playing=false,gameOver=false;
+
+function startGame(){
+    playing=true;gameOver=false;pipes=[];tick=0;score=0;
+    player.y=H/2;player.vy=0;
+    document.getElementById('scoreDisplay').textContent='Puan:0';
+    requestAnimationFrame(loop);
+}
+
+function spawnPipe(){
+    const gap=player.r*6;
+    const min=50,max=H-gap-50;
+    const top=Math.random()*(max-min)+min;
+    pipes.push({x:W,top:top,gap:gap,w:50,passed:false});
+}
+
+function doFlap(){if(!playing)startGame();if(gameOver)return;player.vy=FLAP;}
+
+canvas.addEventListener('mousedown',doFlap);
+canvas.addEventListener('touchstart',e=>{e.preventDefault();doFlap();});
+window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();doFlap();}});
+
+function circleRectCollision(cx,cy,r,rx,ry,rw,rh){
+    const nx=Math.max(rx,Math.min(cx,rx+rw));
+    const ny=Math.max(ry,Math.min(cy,ry+rh));
+    const dx=cx-nx,dy=cy-ny;
+    return dx*dx+dy*dy<=r*r;
+}
+
+function update(){
+    if(!playing||gameOver)return;
+    tick++;
+    if(tick%100===0)spawnPipe();
+    player.vy+=G;player.y+=player.vy;
+    if(player.y<player.r)player.y=player.r,player.vy=0;
+    if(player.y>H-player.r)hitPlayer();
+    for(let i=pipes.length-1;i>=0;i--){
+        let p=pipes[i];p.x-=SPEED;
+        if(!p.passed&&p.x+p.w<player.x){p.passed=true;score++;document.getElementById('scoreDisplay').textContent='Puan:'+score;}
+        if(circleRectCollision(player.x,player.y,player.r,p.x,0,p.w,p.top)||
+           circleRectCollision(player.x,player.y,player.r,p.x,p.top+p.gap,p.w,H-(p.top+p.gap)))hitPlayer();
+        if(p.x+p.w<0)pipes.splice(i,1);
+    }
+}
+
+function hitPlayer(){gameOver=true;playing=false;displayGameOver();}
+
+function displayGameOver(){
+    ctx.fillStyle='white';ctx.font='28px Arial';ctx.textAlign='center';
+    ctx.fillText('Oyun Bitti',W/2,H/2);
+}
+
+function render(){
+    ctx.fillStyle='#002b00';ctx.fillRect(0,0,W,H);
+    for(let p of pipes){
+        ctx.fillStyle='#0a4a27';ctx.fillRect(p.x,0,p.w,p.top);
+        ctx.fillRect(p.x,p.top+p.gap,p.w,H-(p.top+p.gap));
+    }
+    ctx.fillStyle='#ff2144';
+    ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+}
+
+function loop(){update();render();if(!gameOver)requestAnimationFrame(loop);}
+</script>
+</body>
+</html>
